@@ -15,7 +15,7 @@ for ((i=0; i<COUNT; i++)); do
   if [ ! -f "$POOL_ROOT/nodes/node-$port.conf" ]; then
     echo "[provision] register node $port"
     "$POOL_ROOT/pool/register-node.sh" "$port"
-    sleep 3  # 注册 API 有限流, 批量开通时留间隔
+    sleep $((RANDOM % 10 + 6))  # 随机 6-15s: 防 CF 注册限流 + 防密集注册设备落同网段
   fi
   systemctl enable --now "wireproxy@$port" >/dev/null
   echo "[provision] wireproxy@$port $(systemctl is-active wireproxy@$port)"

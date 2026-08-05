@@ -21,7 +21,7 @@ for attempt in 1 2 3 4; do
     -H "Content-Type: application/json" \
     -d "{\"install_id\":\"\",\"tos\":\"$(date -u +%Y-%m-%dT%H:%M:%S.000Z)\",\"key\":\"$PUB\",\"fcm_token\":\"\",\"serial_number\":\"$SN\",\"type\":\"Android\",\"model\":\"PC\",\"locale\":\"zh_CN\"}") && break
   echo "[register] attempt $attempt failed, backoff" >&2
-  sleep $((attempt*10))
+  sleep $((RANDOM % 15 + attempt * 12))  # 随机化拉长退避: 降低限流命中 + 避免设备扎堆同段
 done
 [ -n "$RESP" ] || { echo "register failed: empty response"; exit 1; }
 
