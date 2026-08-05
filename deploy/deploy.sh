@@ -6,22 +6,29 @@ set -euo pipefail
 HOST="${1:?usage: deploy.sh <host> [node_count] [base_port]}"
 COUNT="${2:-15}"
 BASE_PORT="${3:-10800}"
+# 国内机器访问 GitHub 不通时设置镜像前缀，如:
+#   GH_MIRROR=https://gh-proxy.com/https://github.com ./deploy/deploy.sh <host>
+GH_BASE="${GH_MIRROR:-https://github.com}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REMOTE=/opt/warp-pool
+
+# 非 root 用户先提权建目录（幂等），否则 rsync 无法写入 /opt
+ssh "$HOST" "sudo mkdir -p $REMOTE && sudo chown \$(id -un) $REMOTE"
 
 rsync -a --delete \
   --exclude state --exclude nodes --exclude 'gateway/keys.txt' \
   "$ROOT/gateway" "$ROOT/pool" "$ROOT/etc" "$HOST:$REMOTE/"
 
-ssh "$HOST" "COUNT=$COUNT BASE_PORT=$BASE_PORT bash -s" <<'EOF'
+ssh "$HOST" "sudo -n COUNT=$COUNT BASE_PORT=$BASE_PORT GH_BASE=$GH_BASE bash -s" <<'EOF'
 set -euo pipefail
+: "${COUNT:=15}" "${BASE_PORT:=10800}" "${GH_BASE:=https://github.com}"
 cd /opt/warp-pool
 
 # wireproxy 二进制（GitHub release, 静态）
 if [ ! -x bin/wireproxy ]; then
   mkdir -p bin
   curl -sSL -m 120 -o /tmp/wireproxy.tgz \
-    https://github.com/octeep/wireproxy/releases/download/v1.0.9/wireproxy_linux_amd64.tar.gz
+    "$GH_BASE/octeep/wireproxy/releases/download/v1.0.9/wireproxy_linux_amd64.tar.gz"
   tar xzf /tmp/wireproxy.tgz -C bin && rm -f /tmp/wireproxy.tgz
 fi
 chmod +x bin/wireproxy pool/*.sh
@@ -50,8 +57,8 @@ sleep 2
 echo "[deploy] gateway $(systemctl is-active warp-gateway)"
 EOF
 
-# key 落到本地 exports（不打印到终端）
+# key 落到本地 exports（不打印到终端）；非 root 用户用 sudo 读取
 mkdir -p "$ROOT/exports"
-scp -q "$HOST:$REMOTE/gateway/keys.txt" "$ROOT/exports/gateway-key.txt"
+ssh "$HOST" "sudo -n cat $REMOTE/gateway/keys.txt" > "$ROOT/exports/gateway-key.txt"
 chmod 600 "$ROOT/exports/gateway-key.txt"
 echo "[deploy] key saved: exports/gateway-key.txt"
