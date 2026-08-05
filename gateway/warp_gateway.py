@@ -537,7 +537,7 @@ class Handler(BaseHTTPRequestHandler):
                 conn.close()
                 # zen 日配额限流(FreeUsageLimitError): 该 IP 当天废了 → 冷却到 UTC 零点
                 if b"FreeUsageLimitError" in body or b"rateLimitExceeded" in body:
-                    POOL.cool_daily(port)
+                    POOL.cool_daily(port, parse_retry_after(body))
                 else:
                     ra = parse_retry_after(body)
                     POOL.cool_short(port, ra if ra else 60)
